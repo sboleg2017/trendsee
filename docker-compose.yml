@@ -1,0 +1,62 @@
+services:
+  web:
+    build: .
+    container_name: trendsee_web
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    depends_on:
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    volumes:
+      - .:/app
+      - /app/frontend
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    container_name: trendsee_frontend
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    depends_on:
+      - web
+    restart: unless-stopped
+
+  db:
+    image: postgres:15-alpine
+    container_name: trendsee_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-trendsee}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-trendsee_secret}
+      POSTGRES_DB: ${POSTGRES_DB:-trendsee}
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U trendsee"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: trendsee_redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
